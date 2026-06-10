@@ -1,0 +1,118 @@
+# =========================
+
+# Python / FastAPI
+
+# =========================
+
+venv/
+.venv/
+env/
+
+**pycache**/
+*.py[cod]
+*.pyo
+
+.pytest_cache/
+.mypy_cache/
+
+# Environment variables
+
+backend/.env
+.env
+
+# =========================
+
+# React / Vite / TypeScript
+
+# =========================
+
+frontend/node_modules/
+node_modules/
+
+frontend/dist/
+dist/
+
+frontend/.vite/
+.vite/
+
+# Environment variables
+
+frontend/.env
+frontend/.env.local
+
+# =========================
+
+# TanStack
+
+# =========================
+
+.tanstack/
+frontend/.tanstack/
+
+# =========================
+
+# Lovable
+
+# =========================
+
+.lovable/
+frontend/.lovable/
+
+# =========================
+
+# IDE
+
+# =========================
+
+.vscode/
+.idea/
+
+# =========================
+
+# OS Files
+
+# =========================
+
+.DS_Store
+Thumbs.db
+
+# =========================
+
+# Logs
+
+# =========================
+
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# =========================
+
+# Build Outputs
+
+# =========================
+
+build/
+out/
+coverage/
+
+# =========================
+
+# Database Dumps
+
+# =========================
+
+*.sql
+*.sqlite
+*.db
+
+# =========================
+
+# Temporary Files
+
+# =========================
+
+tmp/
+temp/
+*.tmp
