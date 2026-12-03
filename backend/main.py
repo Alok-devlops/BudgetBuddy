@@ -1,174 +1,276 @@
-from fastapi import FastAPI, Depends, HTTPException
-from sqlalchemy.orm import Session
-from sqlalchemy import func
-from decimal import Decimal
-from database import engine, get_db
-from models import Base, Expense
-from schemas import ChatRequest, ChatResponse, ExpenseResponse, ExpenseUpdateRequest, SummaryResponse, CategoryBreakdownItem
-from parser import parse_expense
+import os
+import logging
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
-app = FastAPI()
+from database import engine, get_db, init_db
+from models import Expense
+from schemas import (
+    ChatRequest,
+    ChatResponse,
+    ExpenseCreateRequest,
+    ExpenseResponse,
+    ExpenseUpdateRequest,
+    ExtractedExpensePreview,
+    DeleteExpenseResponse,
+    SummaryResponse,
+    CategoryBreakdownItem,
+)
+from extractor import ExpenseExtractor, get_expense_extractor
+import crud
+
+# Configure structured logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("budgetbuddy.api")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Safe startup initialization & migration verification
+    try:
+        init_db(engine)
+        logger.info("Database schema initialized and verified.")
+    except Exception as exc:
+        logger.error("Failed to connect/initialize database on startup: %s", exc)
+    yield
+
+
+app = FastAPI(title="BudgetBuddy API", version="2.0.0", lifespan=lifespan)
+
+# CORS configuration supporting common frontend development ports
+cors_origins_env = os.getenv("CORS_ORIGINS")
+if cors_origins_env:
+    allow_origins = [orig.strip() for orig in cors_origins_env.split(",") if orig.strip()]
+else:
+    allow_origins = [
+        "http://localhost:8080",
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:8080",
+        "http://127.0.0.1:5173",
+    ]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:8080",
-    ],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-Base.metadata.create_all(bind=engine)
 
 @app.get("/")
 def home():
-    return {"message": "BudgetBuddy Backend Running"}
+    return {"message": "BudgetBuddy Backend Running", "status": "ok"}
+
 
 @app.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest, db: Session = Depends(get_db)):
-
-    parsed = parse_expense(request.message)
-
-    if not parsed:
+def chat(
+    request: ChatRequest,
+    extractor: ExpenseExtractor = Depends(get_expense_extractor),
+):
+    """
+    Non-persisting natural language expense parser / preview generator.
+    Extracts expense details from text without writing to or committing to the database.
+    """
+    text = request.message.strip()
+    if not text:
         raise HTTPException(
             status_code=400,
-            detail="Could not parse expense. Try: 'Spent 200 on pizza'"
+            detail="Message cannot be empty."
         )
 
-    expense = Expense(
-        amount=parsed["amount"],
-        category=parsed["category"],
-        description=request.message
+    # 1. Extraction step (pure parsing, ZERO database interaction)
+    extracted = extractor.extract(text)
+
+    # 2. Reject unparseable or ambiguous expenses
+    if not extracted or extracted.is_ambiguous:
+        logger.info("Extraction failed or ambiguous for message: '%s'", text)
+        raise HTTPException(
+            status_code=400,
+            detail="Could not extract expense from your message. Try a format like: 'Spent 200 on pizza'."
+        )
+
+    preview = ExtractedExpensePreview(
+        amount=extracted.amount,
+        category=extracted.category,
+        description=extracted.description,
+        title=extracted.description,
+        confidence=extracted.confidence,
     )
-    try:
-        db.add(expense)
-        db.commit()
-        db.refresh(expense)
-    except Exception:
-         db.rollback()
-         raise HTTPException(
-            status_code=500,
-            detail="Failed to Create expense"
-        )
-
 
     return ChatResponse(
-        message="Expense saved!",
-        amount=float(expense.amount),
-        category=expense.category,
-        description=expense.description
+        message="Expense preview generated",
+        reply=f"I found an expense of ₹{extracted.amount:g} under {extracted.category}. Review and confirm to save it:",
+        amount=preview.amount,
+        category=preview.category,
+        description=preview.description,
+        title=preview.title,
+        expense=preview,
+        expenses=[preview],
+        requires_confirmation=True,
     )
 
+
+@app.post("/expenses", response_model=ExpenseResponse, status_code=201)
+def create_expense(
+    request: ExpenseCreateRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Dedicated expense persistence endpoint.
+    Persists a validated expense to the database only upon explicit user confirmation.
+    """
+    try:
+        expense = crud.create_expense(
+            db=db,
+            amount=request.amount,
+            category=request.category,
+            description=request.description,
+        )
+        logger.info(
+            "Explicitly persisted expense id=%d, amount=%.2f, category=%s",
+            expense.id,
+            float(expense.amount),
+            expense.category,
+        )
+        return ExpenseResponse.model_validate(expense)
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to persist expense to database")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to persist expense to database"
+        )
+
+
 @app.get("/expenses", response_model=list[ExpenseResponse])
-def get_expenses(db: Session = Depends(get_db)):
-    expenses = db.query(Expense).order_by(Expense.id.desc()).all()
-    return expenses
+def get_expenses(
+    limit: int = Query(50, ge=1, le=500, description="Maximum number of expenses to retrieve"),
+    db: Session = Depends(get_db),
+):
+    try:
+        expenses = crud.get_expenses(db, limit=limit)
+        return expenses
+    except Exception:
+        logger.exception("Failed to retrieve expenses")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to retrieve expenses"
+        )
+
 
 @app.get("/expenses/{expense_id}", response_model=ExpenseResponse)
 def get_expense(expense_id: int, db: Session = Depends(get_db)):
-    expense = db.query(Expense).filter(Expense.id == expense_id).first()
-
+    expense = crud.get_expense_by_id(db, expense_id)
     if not expense:
+        logger.warning("Expense with id %d not found", expense_id)
         raise HTTPException(
             status_code=404,
             detail=f"Expense with id {expense_id} not found"
         )
-
     return expense
 
+
 @app.put("/expenses/{expense_id}", response_model=ExpenseResponse)
-def update_expense(expense_id: int, payload: ExpenseUpdateRequest, db: Session = Depends(get_db)):
-    expense = db.query(Expense).filter(Expense.id == expense_id).first()
- 
+def update_expense(
+    expense_id: int,
+    payload: ExpenseUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    expense = crud.get_expense_by_id(db, expense_id)
     if not expense:
+        logger.warning("Cannot update: Expense with id %d not found", expense_id)
         raise HTTPException(
             status_code=404,
             detail=f"Expense with id {expense_id} not found"
         )
- 
-    expense.amount = payload.amount
-    expense.category = payload.category
-    expense.description = payload.description
- 
-    try:
-        db.commit()
-        db.refresh(expense)
 
+    try:
+        updated = crud.update_expense(
+            db=db,
+            expense=expense,
+            amount=payload.amount,
+            category=payload.category,
+            description=payload.description or "",
+        )
+        logger.info("Updated expense id=%d", expense_id)
+        return updated
     except Exception:
         db.rollback()
+        logger.exception("Failed to update expense id=%d", expense_id)
         raise HTTPException(
             status_code=500,
             detail="Failed to update expense"
         )
- 
-    return expense
- 
-@app.delete("/expenses/{expense_id}")
+
+
+@app.delete("/expenses/{expense_id}", response_model=DeleteExpenseResponse)
 def delete_expense(expense_id: int, db: Session = Depends(get_db)):
-    expense = db.query(Expense).filter(Expense.id == expense_id).first()
- 
+    expense = crud.get_expense_by_id(db, expense_id)
     if not expense:
+        logger.warning("Cannot delete: Expense with id %d not found", expense_id)
         raise HTTPException(
             status_code=404,
             detail=f"Expense with id {expense_id} not found"
         )
- 
-    try:
-        db.delete(expense)
-        db.commit()
 
+    try:
+        crud.delete_expense(db, expense)
+        logger.info("Deleted expense id=%d", expense_id)
+        return DeleteExpenseResponse(
+            message=f"Expense {expense_id} deleted successfully",
+            id=expense_id,
+            success=True,
+        )
     except Exception:
         db.rollback()
+        logger.exception("Failed to delete expense id=%d", expense_id)
         raise HTTPException(
             status_code=500,
             detail="Failed to delete expense"
         )
- 
-    return {"message": f"Expense {expense_id} deleted successfully"}
+
 
 @app.get("/summary", response_model=SummaryResponse)
 def get_summary(db: Session = Depends(get_db)):
-    # SQL query is untouched — same three aggregates as before
-    total_count, total_amount, average_amount = (
-        db.query(
-            func.count(Expense.id),
-            func.sum(Expense.amount),
-            func.avg(Expense.amount)
+    try:
+        count, spent, avg = crud.get_summary_stats(db)
+        return SummaryResponse(
+            total_spent=spent,
+            total_transactions=count,
+            average_expense=avg,
         )
-        .select_from(Expense)
-        .one()
-    )
+    except Exception:
+        logger.exception("Failed to calculate summary")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to calculate summary"
+        )
 
-    return SummaryResponse(
-        total_spent=float(total_amount or 0),           # renamed + cast
-        total_transactions=total_count or 0,            # renamed
-        average_expense=float(average_amount or 0),     # renamed + cast
-    )
- 
+
 @app.get("/category-breakdown", response_model=list[CategoryBreakdownItem])
 def get_category_breakdown(db: Session = Depends(get_db)):
-    # SQL query is untouched — same GROUP BY / ORDER BY as before
-    rows = (
-        db.query(
-            Expense.category,
-            func.sum(Expense.amount).label("total_amount")
-        )
-        .group_by(Expense.category)
-        .order_by(func.sum(Expense.amount).desc())
-        .all()
-    )
+    try:
+        rows = crud.get_category_breakdown_stats(db)
+        grand_total = sum(amount for _, amount in rows)
 
-    
-    grand_total = sum(float(row.total_amount) for row in rows)
-
-    return [
-        CategoryBreakdownItem(
-            category=row.category,
-            amount=float(row.total_amount),
-            percent=round(float(row.total_amount) / grand_total * 100, 1)
-            if grand_total > 0 else 0.0,
+        return [
+            CategoryBreakdownItem(
+                category=cat,
+                amount=amount,
+                percent=round((amount / grand_total) * 100, 1) if grand_total > 0 else 0.0,
+            )
+            for cat, amount in rows
+        ]
+    except Exception:
+        logger.exception("Failed to calculate category breakdown")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to calculate category breakdown"
         )
-        for row in rows
-    ]

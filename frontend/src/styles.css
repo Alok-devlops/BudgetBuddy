@@ -5,15 +5,26 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-inter: "Inter", system-ui, sans-serif;
+
+  /* Explicit Figma Design Tokens */
+  --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-accent: var(--surface-accent);
+  --color-border: var(--border);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-emerald: var(--emerald);
+  --color-sky: var(--sky);
+  --color-violet: var(--violet);
+
+  /* shadcn/ui Compatibility Mappings */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
@@ -29,92 +40,219 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
-  --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-border: var(--sidebar-border);
+
+  /* Chart & Category colors */
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+
+  /* Border Radii */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius-surface);
+  --radius-2xl: calc(var(--radius-surface) + 4px);
+  --radius-3xl: calc(var(--radius-surface) + 8px);
+
+  /* Explicit Spacing */
+  --spacing-4px: 4px;
+  --spacing-8px: 8px;
+  --spacing-12px: 12px;
+  --spacing-16px: 16px;
+  --spacing-24px: 24px;
+  --spacing-32px: 32px;
+  --spacing-48px: 48px;
+
+  /* Control Heights */
+  --height-control: var(--control-height);
+  --height-control-sm: var(--control-height-sm);
+  --height-control-lg: var(--control-height-lg);
 }
 
 :root {
-  --radius: 0.875rem;
+  /* -------------------------------------------------------------------------
+   * Core BudgetBuddy Figma Tokens
+   * Reference: FIGMA_IMPLEMENTATION_PLAN.md & Figma File MseoLbGOEctiTREWV6y5wZ
+   * ------------------------------------------------------------------------- */
+  --canvas: #0B0F14;            /* Canvas background */
+  --sidebar: #101720;           /* Sidebar surface */
+  --card: #151D27;              /* Card base surface */
+  --surface-elevated: #1B2633;  /* Elevated surface (hover, secondary card) */
+  --surface-accent: #102C26;    /* Emerald-tinted subtle accent */
+  --border: #263341;            /* Subtle borders & dividers */
+  --text-primary: #F8FAFC;      /* Primary high-contrast text */
+  --text-secondary: #94A3B8;    /* Secondary subtitle/metadata text */
+  --text-muted: #64748B;        /* Muted captions & fine print */
+  --emerald: #10B981;           /* Action/primary emerald */
+  --sky: #38BDF8;               /* Sky blue / Food category */
+  --violet: #8B5CF6;            /* Violet / Housing category */
 
-  /* Premium dark fintech */
-  --background: oklch(0.16 0.02 270);
-  --foreground: oklch(0.97 0.01 270);
+  /* Semantic shadcn/ui mappings */
+  --background: var(--canvas);
+  --foreground: var(--text-primary);
 
-  --card: oklch(0.205 0.025 270);
-  --card-foreground: oklch(0.97 0.01 270);
+  --card-foreground: var(--text-primary);
+  --popover: var(--card);
+  --popover-foreground: var(--text-primary);
 
-  --popover: oklch(0.22 0.025 270);
-  --popover-foreground: oklch(0.97 0.01 270);
+  --primary: var(--emerald);
+  --primary-foreground: #0B0F14; /* Dark text on bright emerald */
+  --primary-glow: rgba(16, 185, 129, 0.2);
 
-  --primary: oklch(0.62 0.22 290);
-  --primary-foreground: oklch(0.99 0.005 270);
-  --primary-glow: oklch(0.72 0.20 295);
+  --secondary: var(--surface-elevated);
+  --secondary-foreground: var(--text-primary);
 
-  --secondary: oklch(0.27 0.03 270);
-  --secondary-foreground: oklch(0.97 0.01 270);
+  --muted: var(--surface-elevated);
+  --muted-foreground: var(--text-muted);
 
-  --muted: oklch(0.26 0.025 270);
-  --muted-foreground: oklch(0.68 0.03 270);
+  --accent: var(--surface-accent);
+  --accent-foreground: var(--emerald);
 
-  --accent: oklch(0.30 0.04 285);
-  --accent-foreground: oklch(0.97 0.01 270);
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
 
-  --destructive: oklch(0.62 0.23 25);
-  --destructive-foreground: oklch(0.98 0.005 270);
+  --success: var(--emerald);
 
-  --success: oklch(0.72 0.18 150);
+  --input: var(--border);
+  --ring: var(--emerald);
 
-  --border: oklch(0.30 0.025 270 / 60%);
-  --input: oklch(0.30 0.025 270 / 60%);
-  --ring: oklch(0.62 0.22 290);
+  --sidebar-foreground: var(--text-primary);
+  --sidebar-accent: var(--surface-accent);
+  --sidebar-border: var(--border);
 
-  --sidebar: oklch(0.185 0.022 270);
-  --sidebar-foreground: oklch(0.92 0.01 270);
-  --sidebar-accent: oklch(0.62 0.22 290 / 18%);
-  --sidebar-border: oklch(0.30 0.025 270 / 50%);
+  /* Border Radii: 12px standard, 16px for larger surfaces */
+  --radius: 12px;
+  --radius-surface: 16px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
-  --chart-1: oklch(0.62 0.22 290);   /* purple */
-  --chart-2: oklch(0.68 0.18 230);   /* blue */
-  --chart-3: oklch(0.72 0.17 150);   /* green */
-  --chart-4: oklch(0.78 0.17 70);    /* orange */
-  --chart-5: oklch(0.67 0.22 25);    /* red */
-  --chart-6: oklch(0.72 0.13 195);   /* teal */
+  /* Controls: 44px standard height */
+  --control-height: 44px;
+  --control-height-sm: 36px;
+  --control-height-lg: 48px;
 
-  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
-  --gradient-card: linear-gradient(160deg, oklch(0.23 0.03 275 / 0.7), oklch(0.18 0.025 270 / 0.4));
-  --shadow-glow: 0 0 40px -10px color-mix(in oklab, var(--primary) 50%, transparent);
-  --shadow-card: 0 10px 30px -12px oklch(0 0 0 / 0.5);
+  /* Spacing Scale (4, 8, 12, 16, 24, 32, 48px) */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  /* Category palette */
+  --chart-1: var(--sky);       /* Food & dining (#38BDF8) */
+  --chart-2: var(--violet);    /* Housing (#8B5CF6) */
+  --chart-3: #F59E0B;          /* Shopping (amber) */
+  --chart-4: var(--emerald);   /* Transport (#10B981) */
+  --chart-5: #64748B;          /* Other (slate) */
+  --chart-6: #10B981;
+
+  --gradient-primary: linear-gradient(135deg, #10B981, #059669);
+  --gradient-card: linear-gradient(160deg, #182230, #131A24);
+  --shadow-glow: 0 0 20px -5px rgba(16, 185, 129, 0.25);
+  --shadow-card: 0 4px 20px -4px rgba(0, 0, 0, 0.4);
 }
 
 .dark {
-  --background: oklch(0.14 0.02 270);
+  --background: var(--canvas);
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
-  html, body { background-color: var(--color-background); color: var(--color-foreground); }
-  body { font-feature-settings: "cv02","cv03","cv04","cv11"; }
+  * {
+    border-color: var(--color-border);
+  }
+  html, body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
 }
 
+/* -------------------------------------------------------------------------
+ * Figma Typography Scale Utilities
+ * Display: 36px / 600
+ * Heading: 28px / 600
+ * Card heading: 22px / 600
+ * Body: 14–16px
+ * Caption: 11–12px
+ * ------------------------------------------------------------------------- */
+@utility text-display {
+  font-size: 36px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@utility text-heading {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+@utility text-card-heading {
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+@utility text-body {
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+@utility text-body-sm {
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 400;
+}
+
+@utility text-caption {
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+@utility text-caption-sm {
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 400;
+}
+
+/* -------------------------------------------------------------------------
+ * Standard Control Height Utilities (44px)
+ * ------------------------------------------------------------------------- */
+@utility h-control {
+  height: 44px;
+}
+
+@utility min-h-control {
+  min-height: 44px;
+}
+
+/* -------------------------------------------------------------------------
+ * Surface & Glow Utilities
+ * ------------------------------------------------------------------------- */
 @utility glass-card {
-  background: var(--gradient-card);
-  border: 1px solid color-mix(in oklab, var(--border) 100%, transparent);
-  backdrop-filter: blur(14px);
+  background: var(--card);
+  border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius);
 }
 
 @utility glow-primary {
-  box-shadow: var(--shadow-glow);
+  box-shadow: 0px 0px 7px rgba(16, 185, 129, 0.15);
 }

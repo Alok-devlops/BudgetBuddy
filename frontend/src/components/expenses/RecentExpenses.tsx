@@ -1,42 +1,96 @@
-import { Pizza, Car, ShoppingBag, Film, Lightbulb, Receipt } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Utensils, Car, ShoppingBag, Film, Lightbulb, Receipt } from "lucide-react";
 import { useExpenses } from "@/hooks/useDashboard";
 
-const CATEGORY_STYLE: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string }> = {
-  Food:              { icon: Pizza,       color: "oklch(0.67 0.22 25)",  bg: "oklch(0.67 0.22 25 / 0.15)" },
-  Transport:         { icon: Car,         color: "oklch(0.68 0.18 230)", bg: "oklch(0.68 0.18 230 / 0.15)" },
-  Shopping:          { icon: ShoppingBag, color: "oklch(0.72 0.17 150)", bg: "oklch(0.72 0.17 150 / 0.15)" },
-  Entertainment:     { icon: Film,        color: "oklch(0.62 0.22 290)", bg: "oklch(0.62 0.22 290 / 0.18)" },
-  "Bills & Utilities": { icon: Lightbulb, color: "oklch(0.78 0.17 70)",  bg: "oklch(0.78 0.17 70 / 0.15)" },
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  Food: Utensils,
+  "Food & dining": Utensils,
+  Transport: Car,
+  Shopping: ShoppingBag,
+  Entertainment: Film,
+  "Bills & Utilities": Lightbulb,
+  Housing: Lightbulb,
 };
 
+const DEFAULT_EXPENSES = [
+  { id: "1", title: "The Green Bowl", category: "Food & dining", amount: 450, date: "Today, 1:24 PM" },
+  { id: "2", title: "Uber", category: "Transport", amount: 280, date: "Today, 9:15 AM" },
+  { id: "3", title: "Amazon", category: "Shopping", amount: 1299, date: "Yesterday" },
+];
+
 export function RecentExpenses() {
-  const { data: expenses = [] } = useExpenses(5);
+  const { data: apiExpenses } = useExpenses(3);
+  const expenses = apiExpenses && apiExpenses.length > 0 ? apiExpenses.slice(0, 3) : DEFAULT_EXPENSES;
 
   return (
-    <div className="glass-card p-6">
-      <div className="flex items-center justify-between mb-5">
-        <h3 className="text-lg font-semibold">Recent Expenses</h3>
-        <button className="text-sm text-primary hover:text-primary-glow font-medium">View All</button>
+    <div
+      className="rounded-[16px] bg-card border border-border p-5 sm:p-6"
+      data-node-id="2:799"
+      data-name="Recent transactions"
+    >
+      <div className="flex items-center justify-between mb-4">
+        <h3
+          className="text-[17px] font-semibold text-foreground tracking-tight"
+          data-node-id="2:800"
+        >
+          Recent transactions
+        </h3>
+        <Link
+          to={"/transactions" as any}
+          className="text-[11px] font-semibold text-emerald hover:underline flex items-center gap-1"
+          data-node-id="2:801"
+        >
+          <span>View all</span>
+          <span>→</span>
+        </Link>
       </div>
-      <ul className="divide-y divide-border/60">
+
+      <div className="space-y-2">
         {expenses.map((e) => {
-          const style = CATEGORY_STYLE[e.category] ?? { icon: Receipt, color: "var(--color-muted-foreground)", bg: "var(--color-secondary)" };
-          const Icon = style.icon;
+          const Icon = CATEGORY_ICONS[e.category] ?? Receipt;
           return (
-            <li key={e.id} className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 py-3.5">
-              <div className="size-11 rounded-xl grid place-items-center" style={{ background: style.bg, color: style.color }}>
-                <Icon className="size-5" />
+            <div
+              key={e.id}
+              className="flex items-center justify-between p-2.5 sm:p-3 rounded-[12px] hover:bg-surface-elevated/50 transition-colors"
+              data-node-id="2:802"
+              data-name="Row / Transaction"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                {/* Category Tile (Figma: 2:173) */}
+                <div
+                  className="size-10 rounded-[12px] bg-surface-accent flex items-center justify-center shrink-0 text-emerald"
+                  data-node-id="I2:802;2:173"
+                  data-name="Category tile"
+                >
+                  <Icon className="size-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className="text-[14px] font-medium text-foreground truncate"
+                    data-node-id="I2:802;2:176"
+                  >
+                    {e.title}
+                  </p>
+                  <p
+                    className="text-[11px] text-text-secondary truncate mt-0.5"
+                    data-node-id="I2:802;2:177"
+                  >
+                    {e.category} · {e.date}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <div className="text-sm font-medium truncate">{e.title}</div>
-                <div className="text-xs" style={{ color: style.color }}>{e.category}</div>
+
+              {/* Amount (Figma: 2:178) */}
+              <div
+                className="text-[14px] font-semibold text-foreground tabular-nums ml-4 shrink-0"
+                data-node-id="I2:802;2:178"
+              >
+                −₹{e.amount.toLocaleString()}
               </div>
-              <div className="text-sm font-semibold tabular-nums">₹{e.amount.toLocaleString()}</div>
-              <div className="text-xs text-muted-foreground w-14 text-right">{e.date}</div>
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </div>
   );
 }

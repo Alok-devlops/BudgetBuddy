@@ -1,67 +1,115 @@
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { ChevronDown } from "lucide-react";
 import { useCategoryBreakdown, useSummary } from "@/hooks/useDashboard";
 
-const COLORS = [
-  "var(--color-chart-1)",
-  "var(--color-chart-2)",
-  "var(--color-chart-3)",
-  "var(--color-chart-4)",
-  "var(--color-chart-5)",
-  "var(--color-chart-6)",
+const CATEGORY_COLORS: Record<string, string> = {
+  Housing: "#10B981",
+  "Food & dining": "#38BDF8",
+  Food: "#38BDF8",
+  Shopping: "#8B5CF6",
+  Transport: "#5EEAD4",
+  Entertainment: "#F59E0B",
+  "Bills & Utilities": "#EC4899",
+  Other: "#94A3B8",
+  Others: "#94A3B8",
+};
+
+const DEFAULT_ITEMS = [
+  { category: "Housing", amount: 15000, percent: 46 },
+  { category: "Food & dining", amount: 6850, percent: 21 },
+  { category: "Shopping", amount: 5400, percent: 17 },
+  { category: "Transport", amount: 3200, percent: 10 },
+  { category: "Other", amount: 2000, percent: 6 },
 ];
 
 export function CategoryBreakdown() {
-  const { data: items = [] } = useCategoryBreakdown();
+  const { data: apiItems } = useCategoryBreakdown();
   const { data: summary } = useSummary();
+
+  const items = apiItems && apiItems.length > 0 ? apiItems : DEFAULT_ITEMS;
   const total = summary?.total_spent ?? items.reduce((s, i) => s + i.amount, 0);
 
+  const formattedTotal =
+    total >= 1000 ? `₹${(total / 1000).toFixed(1)}k` : `₹${total}`;
+
   return (
-    <div className="glass-card p-6">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="text-lg font-semibold">Spending by Category</h3>
-        <button className="flex items-center gap-2 rounded-lg border border-border bg-secondary/50 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground">
-          This Month <ChevronDown className="size-4" />
-        </button>
+    <div
+      className="rounded-[16px] bg-card border border-border p-5 sm:p-6"
+      data-node-id="2:774"
+      data-name="Spending by category"
+    >
+      <div className="mb-4">
+        <h3
+          className="text-[17px] font-semibold text-foreground tracking-tight"
+          data-node-id="2:775"
+        >
+          Where it’s going
+        </h3>
+        <p
+          className="text-[11px] text-text-secondary mt-0.5"
+          data-node-id="2:776"
+        >
+          Month to date
+        </p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_1.1fr] gap-6 items-center">
-        <div className="relative w-full" style={{ height: 320 }}>
-          <ResponsiveContainer width="100%" height={320} minWidth={0} minHeight={0}>
+
+      <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 pt-2">
+        {/* Donut Chart (Figma: 2:1673 & 2:783) */}
+        <div className="relative size-[130px] shrink-0">
+          <ResponsiveContainer width={130} height={130} minWidth={0} minHeight={0}>
             <PieChart>
               <Pie
                 data={items}
                 dataKey="amount"
                 nameKey="category"
-                innerRadius={70}
-                outerRadius={110}
-                paddingAngle={2}
+                innerRadius={42}
+                outerRadius={58}
+                paddingAngle={3}
                 stroke="none"
               >
-                {items.map((_, i) => (
-                  <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                {items.map((it, i) => (
+                  <Cell
+                    key={it.category || i}
+                    fill={CATEGORY_COLORS[it.category] ?? "#94A3B8"}
+                  />
                 ))}
               </Pie>
             </PieChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 grid place-items-center pointer-events-none">
-            <div className="text-center">
-              <div className="text-xl font-semibold">₹{total.toLocaleString()}</div>
-              <div className="text-xs text-muted-foreground">Total</div>
-            </div>
+            <span
+              className="text-[14px] font-semibold text-foreground tracking-tight"
+              data-node-id="2:783"
+            >
+              {formattedTotal}
+            </span>
           </div>
         </div>
-        <ul className="space-y-3">
-          {items.map((it, i) => (
-            <li key={it.category} className="grid grid-cols-[1fr_auto_auto] items-center gap-4 text-sm">
-              <div className="flex items-center gap-2.5">
-                <span className="size-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
-                <span>{it.category}</span>
+
+        {/* Legend (Figma: 2:784 - 2:798) */}
+        <div className="w-full flex-1 space-y-2.5">
+          {items.slice(0, 5).map((it) => {
+            const color = CATEGORY_COLORS[it.category] ?? "#94A3B8";
+            return (
+              <div
+                key={it.category}
+                className="flex items-center justify-between text-[11px] sm:text-[12px]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="size-2 rounded-[2px] shrink-0"
+                    style={{ backgroundColor: color }}
+                  />
+                  <span className="text-text-secondary truncate">
+                    {it.category}
+                  </span>
+                </div>
+                <span className="font-medium text-foreground tabular-nums ml-2">
+                  ₹{it.amount.toLocaleString()}
+                </span>
               </div>
-              <span className="text-muted-foreground tabular-nums">₹{it.amount.toLocaleString()}</span>
-              <span className="text-muted-foreground tabular-nums w-10 text-right">{it.percent}%</span>
-            </li>
-          ))}
-        </ul>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
